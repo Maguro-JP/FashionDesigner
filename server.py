@@ -18,9 +18,40 @@ import ipaddress
 ROOT = Path(__file__).resolve().parent
 MAX_BODY = 64 * 1024
 
+STATIC_FILES = {
+    "/", "/index.html", "/generate.html", "/studio.html", "/3d-core.html",
+    "/image-to-pattern.html", "/test-studio.html",
+    "/docs/mesh-core.md", "/docs/integration.md",
+}
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
+
+    def do_GET(self):
+        # The plain file server would otherwise hand out the whole tree,
+        # including .git, the Python sources and the tests.
+        if urlsplit(self.path).path not in STATIC_FILES:
+            self.send_error(404)
+            return
+        super().do_GET()
+
+    def do_HEAD(self):
+        if urlsplit(self.path).path not in STATIC_FILES:
+            self.send_error(404)
+            return
+        super().do_HEAD()
+
+    def _content_length(self):
+        """Content-Length as an int, or None when the header is not a number.
+
+        int() on a bogus header used to raise outside every handler's error
+        handling and drop the connection without any response.
+        """
+        try:
+            return int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            return None
 
     def do_POST(self):
         if self.path == "/api/mesh":
@@ -29,12 +60,17 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path != "/api/generate":
             self.send_error(404)
             return
-        length = int(self.headers.get("Content-Length", "0"))
+        length = self._content_length()
+        if length is None:
+            self.reply(400, {"error": "Content-Length must be an integer"})
+            return
         if length <= 0 or length > MAX_BODY:
             self.send_error(413, "Invalid request size")
             return
         try:
             data = json.loads(self.rfile.read(length))
+            if not isinstance(data, dict):
+                raise ValueError("request body must be a JSON object")
             prompt = data.get("prompt")
             if not isinstance(prompt, str) or not 1 <= len(prompt) <= 2000:
                 raise ValueError("Prompt must be 1-2000 characters")
@@ -70,7 +106,12 @@ class Handler(SimpleHTTPRequestHandler):
                 if response.status != 200:
                     raise ValueError("Image backend failed")
                 result = json.load(response)
-            image = result.get("data", [{}])[0].get("b64_json")
+            if not isinstance(result, dict):
+                raise ValueError("Backend did not return a JSON object")
+            entries = result.get("data")
+            if not isinstance(entries, list) or not entries or not isinstance(entries[0], dict):
+                raise ValueError("Backend did not return b64_json; check endpoint compatibility")
+            image = entries[0].get("b64_json")
             if not image:
                 raise ValueError("Backend did not return b64_json; check endpoint compatibility")
             raw = base64.b64decode(image, validate=True)
@@ -83,12 +124,17 @@ class Handler(SimpleHTTPRequestHandler):
             self.reply(502, {"error": "Image backend unavailable: " + str(e)})
 
     def handle_mesh(self):
-        length = int(self.headers.get("Content-Length", "0"))
+        length = self._content_length()
+        if length is None:
+            self.reply(400, {"error": "Content-Length must be an integer"})
+            return
         if length <= 0 or length > 256 * 1024:
             self.send_error(413, "Invalid mesh request size")
             return
         try:
             data = json.loads(self.rfile.read(length))
+            if not isinstance(data, dict):
+                raise ValueError("request body must be a JSON object")
             points = data.get("points")
             depth = data.get("depth")
             if not isinstance(points, list):
