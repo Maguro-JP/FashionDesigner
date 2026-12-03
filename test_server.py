@@ -19,7 +19,10 @@ class GatewayTests(unittest.TestCase):
         handler = object.__new__(Handler)
         body = json.dumps({"prompt": prompt}).encode()
         handler.path = "/api/generate"
-        handler.headers = {"Content-Length": str(len(body))}
+        # 実際の画面（generate.html）と同じく JSON の Content-Type で送る。
+        # /api/generate は他サイトからの POST を 403 で弾くため、これが無いと届かない。
+        handler.headers = {"Content-Length": str(len(body)),
+                           "Content-Type": "application/json"}
         handler.rfile = io.BytesIO(body)
         handler.wfile = io.BytesIO()
         handler.send_response = lambda status: setattr(handler, "status_code", status)

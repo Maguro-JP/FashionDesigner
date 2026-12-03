@@ -19,6 +19,12 @@ class GeometryError(ValueError):
     """Raised when a 2D outline cannot safely be converted to a mesh."""
 
 
+# GLB positions are packed as float32, so a coordinate beyond this range
+# cannot be written out at all. struct.pack used to raise OverflowError
+# for such input, which escaped as a dropped connection in the server.
+MAX_COORDINATE = 3.4028235e38  # float32 max
+
+
 def _points(values: Iterable[Sequence[float]]) -> list[Point]:
     result: list[Point] = []
     for value in values:
@@ -27,6 +33,8 @@ def _points(values: Iterable[Sequence[float]]) -> list[Point]:
         x, y = float(value[0]), float(value[1])
         if not math.isfinite(x) or not math.isfinite(y):
             raise GeometryError("Outline coordinates must be finite")
+        if abs(x) > MAX_COORDINATE or abs(y) > MAX_COORDINATE:
+            raise GeometryError("Outline coordinates are too large to export")
         if not result or math.hypot(x - result[-1][0], y - result[-1][1]) > 1e-9:
             result.append((x, y))
     if len(result) > 1 and math.hypot(result[0][0] - result[-1][0], result[0][1] - result[-1][1]) <= 1e-9:
@@ -35,7 +43,14 @@ def _points(values: Iterable[Sequence[float]]) -> list[Point]:
         raise GeometryError("An outline needs at least three distinct points")
     if len(result) > 2000:
         raise GeometryError("Outline exceeds the 2000 point export limit")
-    if abs(signed_area(result)) <= 1e-8:
+    # The zero-area test must scale with the outline: an absolute 1e-8
+    # threshold also rejected tiny but legitimate outlines (a 1e-5 square
+    # has area 1e-10). Degenerate outlines have area exactly 0 and are
+    # still caught at any scale.
+    xs = [p[0] for p in result]
+    ys = [p[1] for p in result]
+    scale = max(max(xs) - min(xs), max(ys) - min(ys))
+    if abs(signed_area(result)) <= 1e-12 * scale * scale:
         raise GeometryError("Outline area is zero")
     _reject_self_intersections(result)
     return result
@@ -94,7 +109,13 @@ def triangulate(values: Iterable[Sequence[float]]) -> tuple[list[Point], list[Tr
     winding = 1 if signed_area(points) > 0 else -1
     remaining = list(range(len(points)))
     triangles: list[Triangle] = []
-    eps = 1e-9
+    # Orientation values grow with the square of the outline's size, so the
+    # ear test needs a scale-relative epsilon: an absolute 1e-9 made every
+    # ear of a tiny (e.g. 1e-5) outline look degenerate.
+    xs = [p[0] for p in points]
+    ys = [p[1] for p in points]
+    scale = max(max(xs) - min(xs), max(ys) - min(ys))
+    eps = 1e-12 * scale * scale
 
     def in_triangle(p: Point, a: Point, b: Point, c: Point) -> bool:
         c1, c2, c3 = _orientation(a, b, p), _orientation(b, c, p), _orientation(c, a, p)
@@ -134,7 +155,7 @@ def triangulate(values: Iterable[Sequence[float]]) -> tuple[list[Point], list[Tr
 def extruded_mesh(
     values: Iterable[Sequence[float]], depth: float
 ) -> tuple[list[tuple[float, float, float]], list[Triangle]]:
-    if not math.isfinite(depth) or depth <= 0:
+    if not math.isfinite(depth) or depth <= 0 or depth > MAX_COORDINATE:
         raise GeometryError("Depth must be a positive finite number")
     points, caps = triangulate(values)
     count = len(points)

@@ -53,6 +53,22 @@ class Handler(SimpleHTTPRequestHandler):
         except ValueError:
             return None
 
+    def _generate_request_allowed(self):
+        """Only this server's own pages may call /api/generate.
+
+        The endpoint spends the configured image API, which may be billed,
+        so any web page open in the browser must not be able to fire it.
+        Browsers always send Origin on POST, and a cross-site form or
+        "simple" fetch cannot claim Content-Type: application/json without
+        a preflight this server never grants; requiring both stops them.
+        """
+        origin = self.headers.get("Origin")
+        if origin and (urlsplit(origin).hostname or "") not in (
+                "127.0.0.1", "localhost", "::1"):
+            return False
+        content_type = (self.headers.get("Content-Type") or "")
+        return content_type.split(";")[0].strip().lower() == "application/json"
+
     def do_POST(self):
         if self.path == "/api/mesh":
             self.handle_mesh()
@@ -66,6 +82,9 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if length <= 0 or length > MAX_BODY:
             self.send_error(413, "Invalid request size")
+            return
+        if not self._generate_request_allowed():
+            self.reply(403, {"error": "Forbidden: /api/generate accepts same-site JSON requests only"})
             return
         try:
             data = json.loads(self.rfile.read(length))
@@ -148,7 +167,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header("Content-Disposition", 'attachment; filename="fashion-outline-extrusion.glb"')
             self.end_headers()
             self.wfile.write(glb)
-        except (GeometryError, ValueError, TypeError, KeyError, json.JSONDecodeError) as e:
+        except (GeometryError, ValueError, TypeError, KeyError, OverflowError, json.JSONDecodeError) as e:
             self.reply(400, {"error": str(e)})
         except (BrokenPipeError, ConnectionResetError):
             return

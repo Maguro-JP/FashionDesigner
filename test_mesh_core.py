@@ -66,6 +66,28 @@ class MeshCoreTests(unittest.TestCase):
         with self.assertRaises(GeometryError):
             extruded_mesh([(0, 0), (1, 0), (0, 1)], 0)
 
+    def test_huge_coordinates_raise_geometry_error_not_overflow(self):
+        # 1e308 は float32 に詰められず、以前は OverflowError が漏れた
+        with self.assertRaises(GeometryError):
+            export_glb([(0, 0), (1e308, 0), (0, 1e308)], 5)
+        with self.assertRaises(GeometryError):
+            export_obj([(0, 0), (1e308, 0), (0, 1e308)], 5)
+
+    def test_huge_depth_raises_geometry_error_not_overflow(self):
+        with self.assertRaises(GeometryError):
+            export_glb([(0, 0), (2, 0), (2, 2), (0, 2)], 1e308)
+
+    def test_tiny_outline_is_accepted(self):
+        # 一辺 1e-5 の正方形（面積 1e-10）は絶対値 1e-8 のゼロ判定で弾かれていた
+        vertices, faces = extruded_mesh(
+            [(0, 0), (1e-5, 0), (1e-5, 1e-5), (0, 1e-5)], 1e-5)
+        self.assertEqual(len(vertices), 8)
+        self.assertEqual(len(faces), 12)
+
+    def test_degenerate_outline_is_still_rejected(self):
+        with self.assertRaises(GeometryError):
+            extruded_mesh([(0, 0), (1, 0), (2, 0)], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
