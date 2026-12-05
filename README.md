@@ -35,7 +35,26 @@ npm run cli -- render fixtures/street-outfit.spec.json --out out/sample
 | ANTHROPIC_API_KEY | Claude API の認証 | decompose / design のとき必須 |
 | FASHION_MODEL | 解析に使うモデル（既定 claude-opus-5-5） | 任意 |
 
+## ローカルサーバー（Python）
+
+上記の Node.js 製 CLI とは別に、Python 標準ライブラリのみで動くローカルサーバーもあります。
+
+```bash
+python3 server.py
+```
+
+ブラウザで http://127.0.0.1:8765/ を開きます（起動時は `generate.html` の URL が表示されます）。
+配信される画面は `index.html`（デザインスタジオ）、`generate.html`（AI で服の画像を生成）、`studio.html`（画像から図面・3D 形状を作成）、`image-to-pattern.html`、`3d-core.html` です。
+
+- `POST /api/mesh` — 輪郭の点列（`points`）と厚み（`depth`）を送ると、`mesh_core.py` で押し出した GLB を返します
+- `POST /api/generate` — OpenAI 互換の画像生成エンドポイントへ中継します。環境変数 `FD_IMAGE_API_URL` の設定が必須で、`FD_IMAGE_API_KEY`（任意）と `FD_IMAGE_MODEL`（既定 `gpt-image-1`）も使います。この画面経由の生成には Anthropic API は使いません
+
+サーバーは localhost（127.0.0.1:8765）専用です。
+
 ## ディレクトリ構成
+- `server.py` ローカルサーバー（Python 標準ライブラリのみ、127.0.0.1:8765）
+- `mesh_core.py` 輪郭から押し出しメッシュ（GLB）を作る Python の核
+- `index.html` / `generate.html` / `studio.html` / `image-to-pattern.html` / `3d-core.html` ブラウザ画面
 - `src/schema.ts` 受け渡し形式（GarmentSpec）
 - `src/analyze.ts` 画像・依頼文の解析
 - `src/render/` 平面図と仕様書の描画
