@@ -19,7 +19,7 @@
 - `export_obj(points, depth)` は頂点と三角形面を持つOBJ文字列を返します。
 - `export_glb(points, depth)` は外部バッファ不要の単一mesh GLBを返します。
 
-既存StudioのOBJ処理を置き換える場合は、JavaScript側で形状JSONを保存し、ローカルPythonサーバーへ送るAPIを追加する必要があります。このコミットではコアの導入に範囲を絞っています。
+Studio の GLB 出力はこのコアをローカルサーバー（/api/mesh）経由で呼ぶ形に置き換え済みです。OBJ 出力は今も Studio 画面内の JavaScript 実装で、判定基準が Python 側と一部異なる点は残っています。
 
 ## 検証
 
@@ -32,5 +32,5 @@ GLBはBlender等の実アプリでの表示検証、人体フィット、パネ�
 1. パネル、穴、縫い目対応を持つ共通衣服JSONを定義する。
 2. 各パネルを厚み付けし、縫合線の対応に基づく3D配置を生成する。
 3. 体型寸法/アバターに対する着装プレビューを追加する。
-4. FashionDesigner Studioからローカルmesh coreを呼び出し、OBJ/GLBを一連出力する。
+4. （実施済み）FashionDesigner Studioからローカルmesh coreを呼び出してGLBを出力する。OBJの一連出力は未実施。
 5. Atelier/CharacterDesignerからのファイル交換を実画像で検証する。

@@ -233,7 +233,7 @@ function renderBag(p: Extract<FlatParams, { template: "bag" }>, view: View) {
       out.detail.push(poly([[x, bottom - hh * 0.8], [x + hw * 0.55, bottom - hh * 0.8], [x + hw * 0.55, bottom - 15], [x, bottom - 15]]));
     }
   } else if (p.type === "backpack") {
-    out.detail.push(`M${CX - 40},${top + 10} Q${CX - 70},${CX} ${CX - 50},${bottom - 10}`, `M${CX + 40},${top + 10} Q${CX + 70},${CX} ${CX + 50},${bottom - 10}`);
+    out.detail.push(`M${CX - 40},${top + 10} Q${CX - 70},${(top + bottom) / 2} ${CX - 50},${bottom - 10}`, `M${CX + 40},${top + 10} Q${CX + 70},${(top + bottom) / 2} ${CX + 50},${bottom - 10}`);
   }
   return out;
 }

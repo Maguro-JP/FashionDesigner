@@ -28,9 +28,23 @@ MAX_COORDINATE = 3.4028235e38  # float32 max
 def _points(values: Iterable[Sequence[float]]) -> list[Point]:
     result: list[Point] = []
     for value in values:
-        if len(value) != 2:
-            raise GeometryError("Each outline point must have two coordinates")
-        x, y = float(value[0]), float(value[1])
+        # Every malformed point must surface as GeometryError (the documented
+        # input contract); len()/indexing/float() on the wrong type used to
+        # leak TypeError/KeyError/plain ValueError, and bool slipped through.
+        if isinstance(value, (str, bytes, dict)) or isinstance(value, bool):
+            raise GeometryError("Each outline point must be a pair of numbers")
+        try:
+            if len(value) != 2:
+                raise GeometryError("Each outline point must have two coordinates")
+            raw_x, raw_y = value[0], value[1]
+        except (TypeError, KeyError, IndexError) as e:
+            raise GeometryError("Each outline point must be a pair of numbers") from e
+        if isinstance(raw_x, bool) or isinstance(raw_y, bool):
+            raise GeometryError("Outline coordinates must be numbers, not booleans")
+        try:
+            x, y = float(raw_x), float(raw_y)
+        except (TypeError, ValueError) as e:
+            raise GeometryError("Outline coordinates must be numbers") from e
         if not math.isfinite(x) or not math.isfinite(y):
             raise GeometryError("Outline coordinates must be finite")
         if abs(x) > MAX_COORDINATE or abs(y) > MAX_COORDINATE:

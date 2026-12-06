@@ -19,8 +19,8 @@ export const TopFlat = z.object({
   length: z.enum(["cropped", "waist", "hip", "thigh", "knee"]),
   fit: Fit,
   closure: Closure,
-  chestPockets: z.number().int().describe("0-2"),
-  sidePockets: z.number().int().describe("0-2"),
+  chestPockets: z.number().int().min(0).max(2).describe("0-2"),
+  sidePockets: z.number().int().min(0).max(2).describe("0-2"),
   cuffs: z.boolean(),
   hemBand: z.boolean().describe("ribbed or banded hem"),
   shoulder: z.enum(["set-in", "drop", "raglan"]).optional().describe("shoulder construction; defaults to set-in"),
@@ -35,8 +35,8 @@ export const BottomFlat = z.object({
   legShape: z.enum(["straight", "tapered", "wide", "flared", "a-line", "pencil", "pleated"]),
   waistband: z.enum(["fitted", "elastic", "drawstring", "high-rise"]),
   fly: z.boolean(),
-  frontPockets: z.number().int().describe("0-2"),
-  backPockets: z.number().int().describe("0-2"),
+  frontPockets: z.number().int().min(0).max(2).describe("0-2"),
+  backPockets: z.number().int().min(0).max(2).describe("0-2"),
   beltLoops: z.boolean(),
 });
 
@@ -63,9 +63,9 @@ export const BagFlat = z.object({
   template: z.literal("bag"),
   type: z.enum(["tote", "shoulder", "crossbody", "backpack", "clutch", "duffel", "pouch"]),
   closure: Closure,
-  handles: z.number().int().describe("0-2 top handles"),
+  handles: z.number().int().min(0).max(2).describe("0-2 top handles"),
   strap: z.boolean().describe("long shoulder/cross strap"),
-  frontPockets: z.number().int(),
+  frontPockets: z.number().int().min(0).max(2),
 });
 
 export const AccessoryFlat = z.object({
@@ -81,7 +81,7 @@ export const Color = z.object({ name: z.string(), hex: z.string().describe("#RRG
 export const Component = z.object({
   name: z.string().describe("e.g. front panel, collar, cuff, patch pocket"),
   kind: z.enum(["panel", "collar", "sleeve", "cuff", "pocket", "closure", "trim", "lining", "hardware", "sole", "strap", "other"]),
-  quantity: z.number().int(),
+  quantity: z.number().int().min(0),
   material: z.string().describe("refers to materials[].id"),
   notes: z.string(),
 });
@@ -98,8 +98,8 @@ export const Material = z.object({
 
 export const Measurement = z.object({
   point: z.string().describe("POM, e.g. body length HPS"),
-  valueCm: z.number(),
-  tolerance: z.number(),
+  valueCm: z.number().positive(),
+  tolerance: z.number().min(0),
 });
 
 export const ConstructionStep = z.object({
@@ -110,7 +110,7 @@ export const ConstructionStep = z.object({
 });
 
 export const Garment = z.object({
-  id: z.string().describe("kebab-case unique id"),
+  id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "id must be kebab-case").describe("kebab-case unique id"),
   name: z.string(),
   category: z.enum(["top", "bottom", "dress", "outerwear", "footwear", "bag", "headwear", "accessory"]),
   description: z.string(),
@@ -121,7 +121,7 @@ export const Garment = z.object({
   measurements: z.array(Measurement).describe("estimated, base size M"),
   construction: z.array(ConstructionStep),
   details: z.array(z.string()).describe("design details: topstitching, logos, prints"),
-  confidence: z.number().describe("0-1, how certain the decomposition is"),
+  confidence: z.number().min(0).max(1).describe("0-1, how certain the decomposition is"),
 });
 
 export const GarmentSpec = z.object({
@@ -131,7 +131,10 @@ export const GarmentSpec = z.object({
     kind: z.enum(["image", "brief", "character"]),
     ref: z.string().describe("file name, brief text, or external id"),
   }),
-  items: z.array(Garment),
+  items: z.array(Garment).refine(
+    (items) => new Set(items.map((g) => g.id)).size === items.length,
+    { message: "garment ids must be unique: duplicate ids would overwrite each other's flat SVGs" },
+  ),
   notes: z.array(z.string()).describe("assumptions and things not visible in the source"),
 });
 

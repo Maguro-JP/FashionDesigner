@@ -10,13 +10,16 @@ const USAGE = `usage:
 
 function arg(name: string, argv: string[]) {
   const i = argv.indexOf(name);
-  return i >= 0 ? argv[i + 1] : undefined;
+  if (i < 0) return undefined;
+  const value = argv[i + 1];
+  if (value === undefined || value.startsWith("--")) throw new Error(`${name} requires a value\n${USAGE}`);
+  return value;
 }
 
 async function main(argv: string[]) {
   const [cmd, target] = argv;
   const out = arg("--out", argv) ?? "out";
-  if (!cmd || !target) throw new Error(USAGE);
+  if (!cmd || !target || target.startsWith("--")) throw new Error(USAGE);
   let spec: GarmentSpec;
   if (cmd === "render") spec = GarmentSpec.parse(JSON.parse(await readFile(target, "utf8")));
   else if (cmd === "decompose") spec = await (await import("./analyze.js")).analyzeImage(target, { hint: arg("--hint", argv) });

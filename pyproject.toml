@@ -1,0 +1,9 @@
+[project]
+name = "fashion-designer"
+version = "0.1.1"
+description = "Decompose garments from images into flat technical drawings and tech packs"
+requires-python = ">=3.11"
+
+[tool.fashion-designer]
+# Python side (server.py / mesh_core.py / atelier_extension) has no
+# third-party runtime dependencies; it runs on the standard library only.

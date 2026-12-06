@@ -1,6 +1,6 @@
 {
   "name": "fashion-designer",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Decompose garments from images into flat technical drawings and tech packs",
   "type": "module",
   "bin": {

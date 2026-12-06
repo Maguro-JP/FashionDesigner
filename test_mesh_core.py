@@ -91,3 +91,23 @@ class MeshCoreTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class InvalidPointTypeTests(unittest.TestCase):
+    """不正な点の型は GeometryError に統一される（docs/mesh-core.md の入力契約）。"""
+
+    def test_string_coordinate_raises_geometry_error(self):
+        with self.assertRaises(GeometryError):
+            export_obj([("a", 0), (1, 0), (0, 1)], 1)
+
+    def test_dict_point_raises_geometry_error(self):
+        with self.assertRaises(GeometryError):
+            export_obj([{"x": 0, "y": 0}, (1, 0), (0, 1)], 1)
+
+    def test_scalar_point_raises_geometry_error(self):
+        with self.assertRaises(GeometryError):
+            export_obj([0, (1, 0), (0, 1)], 1)
+
+    def test_bool_coordinate_raises_geometry_error(self):
+        with self.assertRaises(GeometryError):
+            export_obj([(True, 0), (1, 0), (0, 1)], 1)

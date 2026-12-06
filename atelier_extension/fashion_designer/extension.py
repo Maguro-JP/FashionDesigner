@@ -1,7 +1,7 @@
 """FashionDesigner を AtelIer の拡張として付ける（atelier/extensions.py の口）。
 
 本体はこのパッケージを読まない。拡張の置き場（ProgramData\\AtelIer\\extensions\\FashionDesigner\\）に
-extension.json と一緒に置かれ、本体の窓に「3Dデザイン」のメニューと、衣服の形を作るダイアログを足す。
+extension.json と一緒に置かれ、本体の窓に「ファッションデザイン」のメニューと、衣服の形を作るダイアログを足す。
 生成は FashionDesigner 本体の mesh_core（2D 輪郭を押し出した閉じた三角形メッシュ、標準ライブラリのみ）を使う。
 プレビューはメッシュを斜めから見た線画（2D 投影）で、正確なレンダリングではない。
 このファイルは AtelIer の中で動くので、画面には AtelIer と同じ PySide6 を使う。
@@ -33,8 +33,14 @@ def load_core():
     for path in candidates:
         if path.is_file():
             spec = importlib.util.spec_from_file_location("fashion_designer_core", path)
+            if spec is None or spec.loader is None:
+                raise ImportError(f"mesh_core.py を読み込めません: {path}")
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
+            missing = [name for name in ("extruded_mesh", "export_obj", "export_glb")
+                       if not callable(getattr(mod, name, None))]
+            if missing:
+                raise ImportError(f"mesh_core.py に必要な関数がありません ({', '.join(missing)}): {path}")
             return mod
     raise ImportError("mesh_core.py が見つかりません")
 
@@ -42,14 +48,18 @@ def load_core():
 def preset_points(kind: str, width: float, height: float) -> list[tuple[float, float]]:
     """形の見本を、幅・高さに合わせて点列（画像座標、y は下向き）にする"""
     if kind == "circle":
-        pts = [(50 + 50 * math.cos(2 * math.pi * i / 24), 50 + 50 * math.sin(2 * math.pi * i / 24))
-               for i in range(24)]
-    elif kind == "triangle":
+        # 円は幅・高さの小さい方に合わせた正円にする（別々に掛けると楕円になる）
+        r = min(width, height) / 2.0
+        return [(width / 2.0 + r * math.cos(2 * math.pi * i / 24),
+                 height / 2.0 + r * math.sin(2 * math.pi * i / 24)) for i in range(24)]
+    if kind == "triangle":
         pts = [(50, 0), (100, 100), (0, 100)]
     elif kind == "ell":
         pts = [(0, 0), (100, 0), (100, 40), (40, 40), (40, 100), (0, 100)]
-    else:
+    elif kind == "rect":
         pts = [(0, 0), (100, 0), (100, 100), (0, 100)]
+    else:
+        raise ValueError(f"未知の形です: {kind}")
     return [(x * width / 100.0, y * height / 100.0) for x, y in pts]
 
 

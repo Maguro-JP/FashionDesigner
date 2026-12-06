@@ -13,10 +13,13 @@
 - src/render/flat.ts: GarmentSpec.flat -> 前後の平面図 SVG（パラメトリック）
 - src/render/techpack.ts: 仕様書 HTML
 - src/output.ts / src/cli.ts: 書き出しと CLI
+- server.py: ローカル配信と /api/generate・/api/mesh（標準ライブラリのみ）
+- mesh_core.py: 輪郭押し出しメッシュの Python コア（test_mesh_core.py / test_server.py）
+- atelier_extension/: AtelIer 向け drop-in 拡張（test_extension.py）
 
 ## 作法
-- スキーマを変えたら SCHEMA_ID の版を上げ、docs/integration.md を更新する
-- テンプレートに選択肢を足すと test/render.test.ts が全組み合わせを自動で検査する。はみ出しを許す修正はしない
+- スキーマの互換性: 項目追加は SCHEMA_ID の版を変えない。項目の削除・意味変更をしたら SCHEMA_ID を `@2` に上げ、docs/integration.md を更新する（docs/integration.md の互換性ルールが正）
+- テンプレートに選択肢を足すと test/render.test.ts が選択肢を1つずつ変えた変種を自動で検査する（全組み合わせではない）。はみ出しを許す修正はしない
 - 見た目の修正はスクリーンショットで確認してから行う
 - 検証: `npm run typecheck && npm test`
 

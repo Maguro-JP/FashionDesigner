@@ -11,7 +11,7 @@
 
 ## 現在動く範囲
 
-FashionDesignerと3DDesignerには、単一の2D輪郭を閉じた三角メッシュへ押し出すローカル処理があります。FashionDesigner StudioではJSON/OBJ/GLBを出し、3DDesignerの画面ではそのJSONを読み込んでOBJ/GLBを出力します。両方のメッシュコアで6件の単体テストが通り、HTTP APIのOBJ/GLB応答もローカルで確認しました。
+FashionDesignerと3DDesignerには、単一の2D輪郭を閉じた三角メッシュへ押し出すローカル処理があります。FashionDesigner StudioではJSON/OBJ/GLBを出し、3DDesignerの画面ではそのJSONを読み込んでOBJ/GLBを出力します。本リポジトリの mesh_core 単体テストは14件（test_mesh_core.py）で、HTTP API の試験は test_server.py の4件です。HTTP API（/api/mesh）が返すのは GLB のみで、OBJ は Studio 画面内の JavaScript が生成します。
 
 これは輪郭から厚みを持つ形を作る処理で、服の前身頃・後身頃・袖などを分けて縫い合わせたり、人物に着せたりする機能ではありません。現状の3D出力を完成した衣服モデルとして扱いません。
 
@@ -45,7 +45,7 @@ flowchart LR
 - FashionDesignerで画像から複数の衣服パネルを認識し、縫い目・縫い代・寸法を保持する。
 - 服パネルを3D上で配置・縫合し、人物の体型に合わせ、貫通や隙間を確認する。
 - AtelIerで修正した絵を差分確認付きでFashionDesignerへ戻し、元画像/編集レイヤー/形状を対応付ける。
-- CharacterDesigner・AtelIerと直接通信するAPIやプラグイン。現時点ではPNG/PSD/JSON/GLB等のファイル交換を基準にする。
+- CharacterDesigner・AtelIerと直接通信するAPI。現時点ではPNG/PSD/JSON/GLB等のファイル交換を基準にする（AtelIer 向けには drop-in 拡張 `atelier_extension/` が実装済みで、AtelIer 本体にも同梱されている）。
 
 ## 形状データと単位
 

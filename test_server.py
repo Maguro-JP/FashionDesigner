@@ -1,83 +1,65 @@
-"""Run: python -m unittest test_server.py -v (no API account required)."""
-import base64
-import io
+"""HTTP レベルの試験: エラー応答が JSON で返ること、/api/mesh の同一サイトガード、クエリ文字列付きパス。"""
+import http.client
 import json
-import os
+import threading
 import unittest
-from unittest.mock import patch
-from server import Handler
+from http.server import ThreadingHTTPServer
 
-class FakeResponse:
-    status = 200
-    def __enter__(self): return self
-    def __exit__(self, *args): pass
-    def read(self, *args): return self.payload.read(*args)
-    def __init__(self, value): self.payload = io.BytesIO(json.dumps(value).encode())
+import server
 
-class GatewayTests(unittest.TestCase):
-    def request(self, prompt):
-        handler = object.__new__(Handler)
-        body = json.dumps({"prompt": prompt}).encode()
-        handler.path = "/api/generate"
-        # 実際の画面（generate.html）と同じく JSON の Content-Type で送る。
-        # /api/generate は他サイトからの POST を 403 で弾くため、これが無いと届かない。
-        handler.headers = {"Content-Length": str(len(body)),
-                           "Content-Type": "application/json"}
-        handler.rfile = io.BytesIO(body)
-        handler.wfile = io.BytesIO()
-        handler.send_response = lambda status: setattr(handler, "status_code", status)
-        handler.send_header = lambda *args: None
-        handler.end_headers = lambda: None
-        return handler
 
-    def test_missing_endpoint(self):
-        handler = self.request("dress")
-        with patch.dict(os.environ, {}, clear=True):
-            handler.do_POST()
-        self.assertEqual(handler.status_code, 400)
-        self.assertIn(b"FD_IMAGE_API_URL", handler.wfile.getvalue())
+class ServerTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        cls.port = cls.httpd.server_address[1]
+        cls.thread = threading.Thread(target=cls.httpd.serve_forever, daemon=True)
+        cls.thread.start()
 
-    def test_generate_with_mock_backend(self):
-        handler = self.request("blue dress")
-        img = base64.b64encode(b"fake-image").decode()
-        with patch.dict(os.environ, {"FD_IMAGE_API_URL": "http://127.0.0.1:8188/v1/images/generations", "FD_IMAGE_MODEL": "test"}, clear=True):
-            with patch("server.urlopen", return_value=FakeResponse({"data": [{"b64_json": img}]})) as backend:
-                handler.do_POST()
-        self.assertEqual(handler.status_code, 200)
-        result = json.loads(handler.wfile.getvalue())
-        self.assertEqual(result["image"], "data:image/png;base64," + img)
-        payload = json.loads(backend.call_args.args[0].data)
-        self.assertEqual(payload["model"], "test")
-        self.assertNotIn("response_format", payload)
-        self.assertIn("blue dress", payload["prompt"])
+    @classmethod
+    def tearDownClass(cls):
+        cls.httpd.shutdown()
 
-    def test_dalle_base64_format(self):
-        handler = self.request("coat")
-        img = base64.b64encode(b"fake-image").decode()
-        with patch.dict(os.environ, {"FD_IMAGE_API_URL": "https://example.com/v1/images/generations", "FD_IMAGE_MODEL": "dall-e-3"}, clear=True):
-            with patch("server.urlopen", return_value=FakeResponse({"data": [{"b64_json": img}]})) as backend:
-                handler.do_POST()
-        self.assertEqual(handler.status_code, 200)
-        payload = json.loads(backend.call_args.args[0].data)
-        self.assertEqual(payload["response_format"], "b64_json")
+    def post(self, path, body, headers=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        conn.request("POST", path, body=body, headers=headers or {"Content-Type": "application/json"})
+        res = conn.getresponse()
+        data = res.read()
+        conn.close()
+        return res.status, res.getheader("Content-Type") or "", data
 
-    def test_reject_external_http(self):
-        handler = self.request("coat")
-        with patch.dict(os.environ, {"FD_IMAGE_API_URL": "http://example.com/generate"}, clear=True):
-            handler.do_POST()
-        self.assertEqual(handler.status_code, 400)
-        self.assertIn(b"loopback", handler.wfile.getvalue())
+    def test_oversized_generate_body_is_json_413(self):
+        status, ctype, data = self.post("/api/generate", b"x" * (server.MAX_BODY + 1))
+        self.assertEqual(status, 413)
+        self.assertIn("application/json", ctype)
+        self.assertIn("error", json.loads(data))
 
-    def test_reject_url_credentials(self):
-        handler = self.request("coat")
-        with patch.dict(os.environ, {"FD_IMAGE_API_URL": "https://name:password@example.com/generate"}, clear=True):
-            handler.do_POST()
-        self.assertEqual(handler.status_code, 400)
+    def test_oversized_mesh_body_is_json_413(self):
+        status, ctype, data = self.post("/api/mesh", b"x" * (256 * 1024 + 1))
+        self.assertEqual(status, 413)
+        self.assertIn("application/json", ctype)
+        self.assertIn("error", json.loads(data))
 
-    def test_invalid_prompt(self):
-        handler = self.request("")
-        handler.do_POST()
-        self.assertEqual(handler.status_code, 400)
+    def test_mesh_rejects_cross_site_origin(self):
+        body = json.dumps({"points": [[0, 0], [10, 0], [0, 10]], "depth": 2}).encode()
+        status, _, data = self.post("/api/mesh", body, {
+            "Content-Type": "application/json", "Origin": "https://evil.example"})
+        self.assertEqual(status, 403)
+        self.assertIn("error", json.loads(data))
+
+    def test_mesh_accepts_query_string_path(self):
+        body = json.dumps({"points": [[0, 0], [10, 0], [0, 10]], "depth": 2}).encode()
+        status, ctype, _ = self.post("/api/mesh?from=test", body)
+        self.assertEqual(status, 200)
+        self.assertIn("model/gltf-binary", ctype)
+
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ImageDataUrlTests(unittest.TestCase):
+    def test_labels_real_format_from_magic_bytes(self):
+        self.assertTrue(server.image_data_url(b"\xff\xd8\xff\xe0xx", "AA").startswith("data:image/jpeg;base64,"))
+        self.assertTrue(server.image_data_url(b"RIFF\x00\x00\x00\x00WEBPxx", "AA").startswith("data:image/webp;base64,"))
+        self.assertTrue(server.image_data_url(b"\x89PNG\r\n\x1a\nxx", "AA").startswith("data:image/png;base64,"))

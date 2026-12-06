@@ -87,3 +87,24 @@ class DropInLoadTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(HAS_QT, "PySide6 が無い環境では拡張の試験をしない")
+class PresetPointsTest(unittest.TestCase):
+    def test_unknown_shape_is_an_error_not_a_rectangle(self):
+        from fashion_designer.extension import preset_points
+        with self.assertRaises(ValueError):
+            preset_points("hexagon", 100, 100)
+
+    def test_circle_stays_a_circle_when_width_and_height_differ(self):
+        from fashion_designer.extension import preset_points
+        pts = preset_points("circle", 200, 100)
+        xs = [x for x, _ in pts]
+        ys = [y for _, y in pts]
+        self.assertAlmostEqual(max(xs) - min(xs), max(ys) - min(ys), places=6)
+
+    def test_load_core_returns_module_with_mesh_api(self):
+        from fashion_designer.extension import load_core
+        core = load_core()
+        for name in ("extruded_mesh", "export_obj", "export_glb"):
+            self.assertTrue(callable(getattr(core, name, None)), name)

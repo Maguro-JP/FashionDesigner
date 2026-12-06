@@ -44,7 +44,7 @@ python3 server.py
 ```
 
 ブラウザで http://127.0.0.1:8765/ を開きます（起動時は `generate.html` の URL が表示されます）。
-配信される画面は `index.html`（デザインスタジオ）、`generate.html`（AI で服の画像を生成）、`studio.html`（画像から図面・3D 形状を作成）、`image-to-pattern.html`、`3d-core.html` です。
+配信される画面は `index.html`（デザインスタジオ）、`generate.html`（AI で服の画像を生成）、`studio.html`（画像から図面・3D 形状を作成）、`image-to-pattern.html`、`3d-core.html` です。このほかにテストページ `test-studio.html` と `docs/` の文書2件も配信されます。
 
 - `POST /api/mesh` — 輪郭の点列（`points`）と厚み（`depth`）を送ると、`mesh_core.py` で押し出した GLB を返します
 - `POST /api/generate` — OpenAI 互換の画像生成エンドポイントへ中継します。環境変数 `FD_IMAGE_API_URL` の設定が必須で、`FD_IMAGE_API_KEY`（任意）と `FD_IMAGE_MODEL`（既定 `gpt-image-1`）も使います。この画面経由の生成には Anthropic API は使いません
@@ -66,14 +66,14 @@ python3 server.py
 npm run typecheck
 npm test
 ```
-平面図のテストは全テンプレートの全選択肢を描画し、NaN やキャンバス外へのはみ出しを検出します。
+平面図のテストは全テンプレートについて選択肢を1つずつ変えた変種を描画し、NaN や、パスの先頭座標のキャンバス外へのはみ出しを検出します（制御点など残りの座標は検査範囲外です）。
 
 ## ライセンス
 未定（UNLICENSED）
 
 ## AtelIer の拡張として使う
 
-AtelIer の拡張としても使えます。**この拡張は AtelIer 本体に同梱されています**（`atelier/bundled/` に核まで入った自己完結パッケージとして入り、AtelIer を起動するだけでメニューが出ます。同梱版が正で、このリポジトリの拡張と中身は同じです）。単体で入れ直す場合は、PowerShell で次を実行すると、拡張の置き場（`C:\ProgramData\AtelIer\extensions\FashionDesigner\`）へ入ります。
+AtelIer の拡張としても使えます。**この拡張は AtelIer 本体に同梱されています**（`atelier/bundled/` に核まで入った自己完結パッケージとして入り、AtelIer を起動するだけでメニューが出ます。2026-12-06 時点では同梱版は旧版のままで、このリポジトリの拡張・mesh_core と中身が食い違っています（同梱版の更新は AtelIer 側の作業です）。最新の拡張はこのリポジトリの物です）。単体で入れ直す場合は、PowerShell で次を実行すると、拡張の置き場（`C:\ProgramData\AtelIer\extensions\FashionDesigner\`）へ入ります。
 
 ```powershell
 .\atelier_extension\install.ps1

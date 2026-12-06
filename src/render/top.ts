@@ -21,8 +21,11 @@ const DEFAULT_SLEEVE_CM = { none: 0, cap: 8, short: 22, elbow: 34, "three-quarte
 
 /** Look up a point of measure by any of the given keywords (Japanese or English). */
 export function findMeasurement(g: Pick<Garment, "measurements">, keywords: string[]): number | undefined {
-  const hit = g.measurements.find((m) => keywords.some((k) => m.point.toLowerCase().includes(k)));
-  return hit && Number.isFinite(hit.valueCm) && hit.valueCm > 0 ? hit.valueCm : undefined;
+  // Scan every match: an invalid first entry must not hide a valid later one.
+  for (const m of g.measurements) {
+    if (keywords.some((k) => m.point.toLowerCase().includes(k)) && Number.isFinite(m.valueCm) && m.valueCm > 0) return m.valueCm;
+  }
+  return undefined;
 }
 
 export function topDimensions(p: Top, g?: Pick<Garment, "measurements">) {
@@ -80,6 +83,12 @@ export function renderTopMeasured(p: Top, view: View, g?: Pick<Garment, "measure
   const left = `L${P(mx(c))} C${P(mx(armCtl2))} ${P(mx(armCtl1))} ${P(mx(b))} L${P(mx(a))}`;
   const hemCurve = knit ? `L${P(mx(d))}` : `Q${f(CX)},${f(d[1] + 2.5 * s)} ${P(mx(d))}`;
   out.outline.push(`M${P(a)} ${right} ${hemCurve} ${left} Z`);
+
+  // raglan: diagonal seam from the neckline to the underarm (the defining
+  // feature of the construction; without it raglan drew exactly like set-in)
+  if (shoulderType === "raglan") {
+    out.detail.push(`M${P(a)} L${P(c)}`, `M${P(mx(a))} L${P(mx(c))}`);
+  }
 
   // ---- sleeves ----
   if (dim.sleeve > 0) {

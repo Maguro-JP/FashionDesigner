@@ -16,6 +16,18 @@ from mesh_core import GeometryError, export_glb
 import ipaddress
 
 ROOT = Path(__file__).resolve().parent
+
+
+def image_data_url(raw: bytes, b64: str) -> str:
+    """Label the data URL with the image's real format (magic bytes), not a
+    fixed png label: backends may return JPEG or WebP bytes."""
+    if raw.startswith(b"\xff\xd8\xff"):
+        mime = "image/jpeg"
+    elif raw.startswith(b"RIFF") and raw[8:12] == b"WEBP":
+        mime = "image/webp"
+    else:
+        mime = "image/png"
+    return f"data:{mime};base64," + b64
 MAX_BODY = 64 * 1024
 
 STATIC_FILES = {
@@ -53,8 +65,8 @@ class Handler(SimpleHTTPRequestHandler):
         except ValueError:
             return None
 
-    def _generate_request_allowed(self):
-        """Only this server's own pages may call /api/generate.
+    def _same_site_json_request(self):
+        """Only this server's own pages may call the POST APIs.
 
         The endpoint spends the configured image API, which may be billed,
         so any web page open in the browser must not be able to fire it.
@@ -70,10 +82,11 @@ class Handler(SimpleHTTPRequestHandler):
         return content_type.split(";")[0].strip().lower() == "application/json"
 
     def do_POST(self):
-        if self.path == "/api/mesh":
+        path = urlsplit(self.path).path
+        if path == "/api/mesh":
             self.handle_mesh()
             return
-        if self.path != "/api/generate":
+        if path != "/api/generate":
             self.send_error(404)
             return
         length = self._content_length()
@@ -81,9 +94,9 @@ class Handler(SimpleHTTPRequestHandler):
             self.reply(400, {"error": "Content-Length must be an integer"})
             return
         if length <= 0 or length > MAX_BODY:
-            self.send_error(413, "Invalid request size")
+            self.reply(413, {"error": "Invalid request size"})
             return
-        if not self._generate_request_allowed():
+        if not self._same_site_json_request():
             self.reply(403, {"error": "Forbidden: /api/generate accepts same-site JSON requests only"})
             return
         try:
@@ -136,19 +149,22 @@ class Handler(SimpleHTTPRequestHandler):
             raw = base64.b64decode(image, validate=True)
             if len(raw) > 15 * 1024 * 1024:
                 raise ValueError("Image too large")
-            self.reply(200, {"image": "data:image/png;base64," + image})
+            self.reply(200, {"image": image_data_url(raw, image)})
         except (ValueError, KeyError, IndexError, TypeError, json.JSONDecodeError) as e:
             self.reply(400, {"error": str(e)})
         except (HTTPError, URLError, TimeoutError) as e:
             self.reply(502, {"error": "Image backend unavailable: " + str(e)})
 
     def handle_mesh(self):
+        if not self._same_site_json_request():
+            self.reply(403, {"error": "Forbidden: /api/mesh accepts same-site JSON requests only"})
+            return
         length = self._content_length()
         if length is None:
             self.reply(400, {"error": "Content-Length must be an integer"})
             return
         if length <= 0 or length > 256 * 1024:
-            self.send_error(413, "Invalid mesh request size")
+            self.reply(413, {"error": "Invalid mesh request size"})
             return
         try:
             data = json.loads(self.rfile.read(length))
