@@ -39,7 +39,8 @@ class BadInputAndStaticTest(unittest.TestCase):
         for path in ("/api/generate", "/api/mesh"):
             with self.subTest(path=path):
                 status, payload = self.request(
-                    "POST", path, b"{}", {"Content-Length": "abc"})
+                    "POST", path, b"{}",
+                    {"Content-Length": "abc", "Content-Type": "application/json"})
                 self.assertEqual(status, 400)
                 self.assertIn("error", json.loads(payload))
 
