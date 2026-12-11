@@ -176,7 +176,7 @@ class Handler(SimpleHTTPRequestHandler):
                 raise ValueError("points must be an array")
             if not isinstance(depth, (int, float)) or isinstance(depth, bool):
                 raise ValueError("depth must be a positive number")
-            glb = export_glb(points, float(depth))
+            glb = export_glb(points, float(depth), input_unit=data.get("input_unit", "m"))
             self.send_response(200)
             self.send_header("Content-Type", "model/gltf-binary")
             self.send_header("Content-Length", str(len(glb)))

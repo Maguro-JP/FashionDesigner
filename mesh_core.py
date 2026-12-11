@@ -203,9 +203,16 @@ def export_obj(values: Iterable[Sequence[float]], depth: float) -> str:
     return "\n".join(lines) + "\n"
 
 
-def export_glb(values: Iterable[Sequence[float]], depth: float) -> bytes:
-    """Write a standards-shaped glTF 2.0 binary (GLB) with one indexed mesh."""
+def export_glb(
+    values: Iterable[Sequence[float]], depth: float, *, input_unit: str = "m"
+) -> bytes:
+    """Write glTF 2.0 positions in metres; omitted input_unit keeps existing numbers."""
+    if input_unit not in ("m", "mm"):
+        raise GeometryError("input_unit must be m or mm")
     vertices, faces = extruded_mesh(values, depth)
+    # Validate and triangulate in the original input units; scale output only.
+    if input_unit == "mm":
+        vertices = [(x / 1000, y / 1000, z / 1000) for x, y, z in vertices]
     positions = [component for vertex in vertices for component in vertex]
     indices = [index for face in faces for index in face]
 

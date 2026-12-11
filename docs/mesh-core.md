@@ -17,9 +17,9 @@
 - `triangulate(points)` は凹形状対応のear clippingで面を三角形に分割します。
 - `extruded_mesh(points, depth)` は上下のcapと側面を含む三角形meshを返します。
 - `export_obj(points, depth)` は頂点と三角形面を持つOBJ文字列を返します。
-- `export_glb(points, depth)` は外部バッファ不要の単一mesh GLBを返します。
+- `export_glb(points, depth, input_unit="m")` は外部バッファ不要の単一mesh GLBを返します。GLBの頂点はメートルです。`input_unit="mm"` を指定した場合だけ、検証と三角形化後にミリメートルから変換します。省略時の従来の出力値は変えません。
 
-Studio の GLB 出力はこのコアをローカルサーバー（/api/mesh）経由で呼ぶ形に置き換え済みです。OBJ 出力は今も Studio 画面内の JavaScript 実装で、判定基準が Python 側と一部異なる点は残っています。
+Studio から /api/mesh を呼ぶときは `input_unit: "mm"` を明示します。APIでこれを省略したクライアントのGLB出力値と、Studioの形状JSON/OBJのミリメートル値は変更しません。OBJ 出力は今も Studio 画面内の JavaScript 実装で、判定基準が Python 側と一部異なる点は残っています。
 
 ## 検証
 
