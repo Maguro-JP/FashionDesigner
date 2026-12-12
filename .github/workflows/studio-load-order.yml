@@ -1,0 +1,25 @@
+name: Studio input order
+on:
+  pull_request:
+    paths:
+      - studio.html
+      - test_studio_load_order.py
+      - .github/workflows/studio-load-order.yml
+permissions:
+  contents: read
+concurrency:
+  group: studio-input-order-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+jobs:
+  studio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m unittest -v test_studio_load_order test_studio_limits test_studio_obj test_image_to_pattern
