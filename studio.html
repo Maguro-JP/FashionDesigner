@@ -6,7 +6,7 @@
 <script>
 'use strict';
 const $=id=>document.getElementById(id),cv=$('canvas'),ctx=cv.getContext('2d'),N=640;
-let source=null,vertices=[],history=[],drag=-1;
+let source=null,vertices=[],history=[],drag=-1,dragPointer=null;
 function status(s){$('status').textContent=s}
 function point(x,y){return [Math.round(x*100)/100,Math.round(y*100)/100]}
 function snapshot(){history.push(vertices.map(p=>p.slice()));if(history.length>30)history.shift()}
@@ -27,7 +27,7 @@ if(!loops.length){status('閉じた輪郭を構成できませんでした');ret
 $('trace').onclick=trace;$('undo').onclick=()=>{if(history.length){vertices=history.pop();render()}};
 function pos(e){const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*N/r.width,(e.clientY-r.top)*N/r.height]}
 function segDist(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],d=dx*dx+dy*dy,t=d?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/d)):0;return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)}
-cv.onpointerdown=e=>{const p=pos(e);let best=-1,dist=13;vertices.forEach((v,i)=>{const d=Math.hypot(p[0]-v[0],p[1]-v[1]);if(d<dist){best=i;dist=d}});if(best>=0){snapshot();drag=best;cv.setPointerCapture(e.pointerId);render();return}if(vertices.length>2){let segment=-1;dist=12;vertices.forEach((v,i)=>{const d=segDist(p,v,vertices[(i+1)%vertices.length]);if(d<dist){dist=d;segment=i}});if(segment>=0){snapshot();vertices.splice(segment+1,0,point(...p));render()}}};cv.onpointermove=e=>{if(drag<0)return;const p=pos(e);vertices[drag]=point(Math.max(0,Math.min(N,p[0])),Math.max(0,Math.min(N,p[1])));render()};cv.onpointerup=cv.onpointercancel=()=>{drag=-1;render()};
+cv.onpointerdown=e=>{if(e.button!==0||!e.isPrimary||dragPointer!==null)return;const p=pos(e);let best=-1,dist=13;vertices.forEach((v,i)=>{const d=Math.hypot(p[0]-v[0],p[1]-v[1]);if(d<dist){best=i;dist=d}});if(best>=0){cv.setPointerCapture(e.pointerId);snapshot();drag=best;dragPointer=e.pointerId;render();return}if(vertices.length>2){let segment=-1;dist=12;vertices.forEach((v,i)=>{const d=segDist(p,v,vertices[(i+1)%vertices.length]);if(d<dist){dist=d;segment=i}});if(segment>=0){snapshot();vertices.splice(segment+1,0,point(...p));render()}}};cv.onpointermove=e=>{if(dragPointer!==e.pointerId)return;const p=pos(e);vertices[drag]=point(Math.max(0,Math.min(N,p[0])),Math.max(0,Math.min(N,p[1])));render()};cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{if(dragPointer!==e.pointerId)return;dragPointer=null;drag=-1;render()};
 function download(name,type,content){const u=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)}
 function scaled(){const w=Math.min(5000,Math.max(1,Number($('widthmm').value)||500)),xs=vertices.map(p=>p[0]),ys=vertices.map(p=>p[1]),minx=Math.min(...xs),miny=Math.min(...ys),span=Math.max(1,Math.max(...xs)-minx),factor=w/span;return vertices.map(p=>[(p[0]-minx)*factor,(p[1]-miny)*factor])}
 function depthMm(){return Math.min(1000,Math.max(1,Number($('depthmm').value)||20))}
