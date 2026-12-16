@@ -206,24 +206,30 @@ def export_obj(values: Iterable[Sequence[float]], depth: float) -> str:
 def export_glb(values: Iterable[Sequence[float]], depth: float) -> bytes:
     """Write a standards-shaped glTF 2.0 binary (GLB) with one indexed mesh."""
     vertices, faces = extruded_mesh(values, depth)
-    positions = [component for vertex in vertices for component in vertex]
     indices = [index for face in faces for index in face]
-
+    position_offset = 0
     binary = bytearray()
-    position_offset = len(binary)
-    for value in positions:
-        binary.extend(struct.pack("<f", value))
-    while len(binary) % 4:
-        binary.append(0)
+    stored_vertices = []
+    for vertex in vertices:
+        packed = struct.pack("<3f", *vertex)
+        binary.extend(packed)
+        stored_vertices.append(struct.unpack("<3f", packed))
+
+    # Valid source triangles can collapse when represented as float32 in GLB.
+    for a, b, c in faces:
+        ax, ay, az = stored_vertices[a]
+        bx, by, bz = stored_vertices[b]
+        cx, cy, cz = stored_vertices[c]
+        ux, uy, uz = bx - ax, by - ay, bz - az
+        vx, vy, vz = cx - ax, cy - ay, cz - az
+        if uy * vz == uz * vy and uz * vx == ux * vz and ux * vy == uy * vx:
+            raise GeometryError("GLB export would collapse a face at float32 precision")
+
     index_offset = len(binary)
     for value in indices:
         binary.extend(struct.pack("<I", value))
-    while len(binary) % 4:
-        binary.append(0)
 
-    xs = [vertex[0] for vertex in vertices]
-    ys = [vertex[1] for vertex in vertices]
-    zs = [vertex[2] for vertex in vertices]
+    xs, ys, zs = zip(*stored_vertices)
     document = {
         "asset": {"version": "2.0", "generator": "FashionDesigner mesh core"},
         "scene": 0,
