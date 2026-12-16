@@ -69,6 +69,37 @@ class ModelSaveTest(unittest.TestCase):
             elif failure == "replace":
                 with patch.object(os, "replace", side_effect=PermissionError("locked destination")):
                     bindings["_save_" + format_](widget)
+            elif failure == "native-lock":
+                import ctypes
+                from ctypes import wintypes
+
+                kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+                open_file = kernel32.CreateFileW
+                open_file.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+                                      wintypes.LPVOID, wintypes.DWORD, wintypes.DWORD,
+                                      wintypes.HANDLE]
+                open_file.restype = wintypes.HANDLE
+                close_handle = kernel32.CloseHandle
+                close_handle.argtypes = [wintypes.HANDLE]
+                close_handle.restype = wintypes.BOOL
+                # GENERIC_READ, FILE_SHARE_READ|FILE_SHARE_WRITE (no FILE_SHARE_DELETE),
+                # OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL.
+                handle = open_file(str(dest), 0x80000000, 0x3, None, 3, 0x80, None)
+                if handle == ctypes.c_void_p(-1).value:
+                    raise ctypes.WinError(ctypes.get_last_error())
+                try:
+                    bindings["_save_" + format_](widget)
+                    self.assertEqual(dest.read_bytes(), b"existing model data")
+                    self.assertEqual(warnings, ["保存できません"])
+                    self.assertEqual(set(root.iterdir()), {dest})
+                finally:
+                    if not close_handle(handle):
+                        raise ctypes.WinError(ctypes.get_last_error())
+                bindings["_save_" + format_](widget)
+                self.assertEqual(dest.read_bytes(), expected)
+                self.assertEqual(warnings, ["保存できません"])
+                self.assertEqual(set(root.iterdir()), {dest})
+                return
             else:
                 bindings["_save_" + format_](widget)
             self.assertEqual(set(root.iterdir()), {dest, chosen})
@@ -98,3 +129,9 @@ class ModelSaveTest(unittest.TestCase):
         for format_ in ("obj", "glb"):
             with self.subTest(format=format_):
                 self.exercise(format_, symlink=True)
+
+    @unittest.skipUnless(os.name == "nt", "requires Windows file sharing semantics")
+    def test_native_locked_destination_and_retry(self):
+        for format_ in ("obj", "glb"):
+            with self.subTest(format=format_):
+                self.exercise(format_, "native-lock")
