@@ -1,0 +1,27 @@
+name: Studio Undo source regression
+on:
+  pull_request:
+    paths:
+      - 'studio.html'
+      - 'tests/studio_undo_source.py'
+      - '.github/workflows/studio-undo-source.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.52.0 Pillow==11.3.0
+      - run: python -m playwright install --with-deps chromium
+      - run: |
+          git show 42798dd7f4e51c193beb618c7bac365b2674104d:studio.html > "${RUNNER_TEMP}/studio-baseline.html"
+          python tests/studio_undo_source.py "${RUNNER_TEMP}/studio-baseline.html" --expect-bug
+          python tests/studio_undo_source.py studio.html
