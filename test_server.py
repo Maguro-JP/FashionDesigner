@@ -1,6 +1,7 @@
 """HTTP レベルの試験: エラー応答が JSON で返ること、/api/mesh の同一サイトガード、クエリ文字列付きパス。"""
 import http.client
 import json
+import struct
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
@@ -52,6 +53,30 @@ class ServerTests(unittest.TestCase):
         status, ctype, _ = self.post("/api/mesh?from=test", body)
         self.assertEqual(status, 200)
         self.assertIn("model/gltf-binary", ctype)
+
+    def test_glb_rejects_geometry_collapsed_at_float32_precision(self):
+        body = json.dumps({"points": [[100000000, 0], [100000004, 0],
+                                      [100000004, 4], [100000000, 4]], "depth": 1})
+        status, ctype, data = self.post("/api/mesh", body)
+        self.assertEqual(status, 400)
+        self.assertIn("application/json", ctype)
+        self.assertIn("float32 precision", json.loads(data)["error"])
+
+    def test_glb_accessor_bounds_match_stored_float32_coordinates(self):
+        body = json.dumps({"points": [[0.1, 0.2], [4.6, 0.2], [4.6, 4.7], [0.1, 4.7]],
+                           "depth": 1.3})
+        status, ctype, data = self.post("/api/mesh", body)
+        self.assertEqual(status, 200)
+        self.assertIn("model/gltf-binary", ctype)
+        json_length = struct.unpack_from("<I", data, 12)[0]
+        doc = json.loads(data[20:20 + json_length])
+        accessor = doc["accessors"][0]
+        view = doc["bufferViews"][accessor["bufferView"]]
+        start = 28 + json_length + view["byteOffset"]
+        axes = list(zip(*struct.iter_unpack("<3f", data[start:start + view["byteLength"]])))
+        self.assertEqual(accessor["min"], [min(axis) for axis in axes])
+        self.assertEqual(accessor["max"], [max(axis) for axis in axes])
+        self.assertAlmostEqual(max(axes[0]) - min(axes[0]), 4.5, places=5)
 
 
 if __name__ == "__main__":
