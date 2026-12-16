@@ -10,7 +10,10 @@ from __future__ import annotations
 
 import importlib.util
 import math
+import os
+import stat
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QColor, QPainter, QPen, QPixmap, QPolygonF
@@ -21,6 +24,45 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QFormLayout, QHB
 MENU = "ファッションデザイン"
 
 SHAPE_LABELS = (("rect", "長方形"), ("circle", "円"), ("triangle", "三角形"), ("ell", "L字"))
+
+
+def _write_model_atomic(path: str, data: bytes) -> None:
+    """書き込みと同期に成功した出力だけで保存先を置き換える。"""
+    try:
+        dest = Path(path).resolve()
+    except RuntimeError as exc:  # Older Python raises this for symlink loops.
+        raise OSError(str(exc)) from exc
+
+    mode = None
+    try:
+        info = dest.stat()
+    except FileNotFoundError:
+        pass
+    else:
+        if not stat.S_ISREG(info.st_mode):
+            raise OSError("通常のファイルにのみ保存できます")
+        if os.name == "posix":
+            mode = stat.S_IMODE(info.st_mode) & 0o777
+
+    temporary = None
+    try:
+        with NamedTemporaryFile(dir=dest.parent, prefix=".fashiondesigner-",
+                                suffix=".part", delete=False) as output:
+            temporary = Path(output.name)
+            if output.write(data) != len(data):
+                raise OSError("モデルを最後まで書き込めませんでした")
+            output.flush()
+            if mode is not None:
+                os.fchmod(output.fileno(), mode)
+            os.fsync(output.fileno())
+        os.replace(temporary, dest)
+        temporary = None
+    finally:
+        if temporary is not None:
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                pass  # 元の保存エラーを隠さない。
 
 
 def load_core():
@@ -169,7 +211,7 @@ class MeshDialog(QDialog):
         path, _ = QFileDialog.getSaveFileName(self, "OBJで保存", "model.obj", "OBJ (*.obj)")
         if path:
             try:
-                Path(path).write_text(obj, encoding="utf-8")
+                _write_model_atomic(path, obj.replace("\n", os.linesep).encode("utf-8"))
             except OSError as e:
                 QMessageBox.warning(self, "保存できません", str(e))
 
@@ -182,7 +224,7 @@ class MeshDialog(QDialog):
         path, _ = QFileDialog.getSaveFileName(self, "GLBで保存", "model.glb", "GLB (*.glb)")
         if path:
             try:
-                Path(path).write_bytes(glb)
+                _write_model_atomic(path, glb)
             except OSError as e:
                 QMessageBox.warning(self, "保存できません", str(e))
 
