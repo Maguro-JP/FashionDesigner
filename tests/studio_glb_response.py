@@ -52,7 +52,7 @@ def main():
             for code, modified in ((200, True), (503, True), (200, False), (503, False)):
                 page = browser.new_page(accept_downloads=True)
                 downloads = []
-                page.on("download", downloads.append)
+                page.on("download", lambda download: downloads.append(download))
                 page.goto(f"http://127.0.0.1:{server.server_port}/studio.html")
                 page.locator("#import").set_input_files(dict(
                     name="shape.json", mimeType="application/json", buffer=SHAPE))
