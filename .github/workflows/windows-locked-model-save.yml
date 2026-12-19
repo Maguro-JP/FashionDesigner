@@ -1,0 +1,14 @@
+name: Windows locked-model save
+on:
+  pull_request:
+    types: [synchronize, opened, reopened]
+permissions:
+  contents: read
+jobs:
+  file-lock:
+    if: github.event.pull_request.number == 28 && github.head_ref == 'dot/fashion-extension-atomic-save-27' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: python -m unittest discover -s tests -p test_fashion_extension_save.py -k test_native_locked_destination_and_retry -v
