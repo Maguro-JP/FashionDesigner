@@ -1,0 +1,22 @@
+name: Generate Studio handoff
+on:
+  pull_request:
+    paths:
+      - generate.html
+      - test_generate_handoff.cjs
+      - .github/workflows/generate-studio-handoff.yml
+permissions:
+  contents: read
+jobs:
+  handoff:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node test_generate_handoff.cjs
