@@ -1,0 +1,21 @@
+name: Studio OBJ overlap regression
+on:
+  pull_request:
+    paths:
+      - studio.html
+      - test-studio-obj-overlap.mjs
+      - .github/workflows/studio-obj-overlap.yml
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node test-studio-obj-overlap.mjs
