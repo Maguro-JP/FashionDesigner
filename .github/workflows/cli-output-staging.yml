@@ -1,0 +1,25 @@
+name: CLI output staging
+on:
+  pull_request:
+    paths:
+      - 'src/output.ts'
+      - 'src/render/**'
+      - 'fixtures/street-outfit.spec.json'
+      - 'tests/output-staging.test.mjs'
+      - '.github/workflows/cli-output-staging.yml'
+permissions:
+  contents: read
+jobs:
+  exact-source:
+    strategy:
+      matrix:
+        platform: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/output-staging.test.mjs
