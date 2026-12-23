@@ -27,3 +27,8 @@
 - 平面図 = フラットスケッチ（flat）
 - 仕様書 = テックパック（tech pack）
 - 分解 = 画像から着用アイテムを個別の GarmentSpec 項目に分けること
+
+## AtelIer との分担
+
+- AtelIer は何でも描く道具だけを持つ。服の範囲と色を測って直すの作り込みは、このリポジトリだけで、この分野に合った試験で育てる。AtelIer へ戻さない。
+- AtelIer が読む部品は `atelier_extension/fashion_designer/atelier_parts/`。変えたら `REVISION` を 1 つ上げる。名前や返す物の形を変えるときは、AtelIer の `atelier/specialties.py` の `api` と一緒に上げる。

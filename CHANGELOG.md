@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.1.2 - 2026-12-24
+
+- AtelIer の中にあった服の色の直し（紺色のコートを頼んだのに青緑に塗れた布を、紺色へ寄せる）を、この拡張の部品（`atelier_extension/fashion_designer/atelier_parts/`）へ移した。AtelIer 0.1.512 から、この拡張を入れると今までと同じに働く。
+- `/api/mesh` が、長さの書き方を間違えた要求に 403 を返していたのを、`/api/generate` と同じ 400 にした。
+- README の「AtelIer に同梱」の説明を、今の入れ方に直した。
+
 ## 0.1.1 - 2026-12-06
 
 - 書き出しの安全: GarmentSpec の garment `id` を kebab-case のみに制限し、重複 id を検証で弾くようにした。`writeOutputs` でも書き出し先の外を指す id を拒否する（二重防御）。これまでは `../` を含む id で出力先の外へ SVG を書けた。
