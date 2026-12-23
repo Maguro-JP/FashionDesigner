@@ -73,10 +73,20 @@ npm test
 
 ## AtelIer の拡張として使う
 
-AtelIer の拡張としても使えます。**この拡張は AtelIer 本体に同梱されています**（`atelier/bundled/` に核まで入った自己完結パッケージとして入り、AtelIer を起動するだけでメニューが出ます。2026-12-06 時点では同梱版は旧版のままで、このリポジトリの拡張・mesh_core と中身が食い違っています（同梱版の更新は AtelIer 側の作業です）。最新の拡張はこのリポジトリの物です）。単体で入れ直す場合は、PowerShell で次を実行すると、拡張の置き場（`C:\ProgramData\AtelIer\extensions\FashionDesigner\`）へ入ります。
+AtelIer の拡張としても使えます。AtelIer は道具だけを持ち、この拡張は同梱していません。AtelIer の「ヘルプ」→「拡張（各 Designer）」から入れるか、PowerShell で次を実行すると、拡張の置き場（`C:\ProgramData\AtelIer\extensions\FashionDesigner\`）へ入ります。
 
 ```powershell
 .\atelier_extension\install.ps1
 ```
 
 AtelIer を起動すると「ファッションデザイン」のメニューが出て、輪郭の形（長方形・円・三角形・L字）と幅・高さ・厚みを選ぶダイアログで、立体メッシュの投影プレビューを見ながら OBJ / GLB で保存できます。生成は `mesh_core.py` をそのまま使います。
+
+### 開発の分担
+
+服の範囲と色を測って直す部品（`atelier_extension/fashion_designer/atelier_parts/garment_finish.py`）は、このリポジトリだけで育てます。AtelIer は起動のときに、入っている拡張の部品を読んで使います。
+部品を変えたら、同じ置き場の `__init__.py` の `REVISION` を 1 つ上げ、AtelIer と合わせた試験を流します。
+
+```bash
+cd <AtelIer の置き場>
+ATELIER_GARMENT_DIR=<ここ>/atelier_extension/fashion_designer/atelier_parts PYTHONPATH=.:<ここ>/tests/atelier_parts python3 -m unittest test_garment_finish
+```

@@ -156,15 +156,15 @@ class Handler(SimpleHTTPRequestHandler):
             self.reply(502, {"error": "Image backend unavailable: " + str(e)})
 
     def handle_mesh(self):
-        if not self._same_site_json_request():
-            self.reply(403, {"error": "Forbidden: /api/mesh accepts same-site JSON requests only"})
-            return
         length = self._content_length()
         if length is None:
             self.reply(400, {"error": "Content-Length must be an integer"})
             return
         if length <= 0 or length > 256 * 1024:
             self.reply(413, {"error": "Invalid mesh request size"})
+            return
+        if not self._same_site_json_request():
+            self.reply(403, {"error": "Forbidden: /api/mesh accepts same-site JSON requests only"})
             return
         try:
             data = json.loads(self.rfile.read(length))
