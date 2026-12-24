@@ -81,12 +81,14 @@ AtelIer の拡張としても使えます。AtelIer は道具だけを持ち、�
 
 AtelIer を起動すると「ファッションデザイン」のメニューが出て、輪郭の形（長方形・円・三角形・L字）と幅・高さ・厚みを選ぶダイアログで、立体メッシュの投影プレビューを見ながら OBJ / GLB で保存できます。生成は `mesh_core.py` をそのまま使います。
 
+同じメニューの「平面図を作る…」では、型と項目（袖・衿ぐり・丈など）を選ぶか、書き出した仕様（spec.json）を開いて、前か後ろの平面図を作れます。「キャンバスに置く」を押すと、AtelIer の新しいレイヤーに入ります。SVG での保存もできます。絵は CLI の平面図と同じです。
+
 ### 開発の分担
 
-服の範囲と色を測って直す部品（`atelier_extension/fashion_designer/atelier_parts/garment_finish.py`）は、このリポジトリだけで育てます。AtelIer は起動のときに、入っている拡張の部品を読んで使います。
+服の範囲と色を測って直す部品（`atelier_extension/fashion_designer/atelier_parts/garment_finish.py`）と、人物の線画の服の線を直す部品（同じ置き場の `garment_lines.py`。ボタンの形と、途中で切れた折り目）は、このリポジトリだけで育てます。AtelIer は起動のときに、入っている拡張の部品を読んで使います。
 部品を変えたら、同じ置き場の `__init__.py` の `REVISION` を 1 つ上げ、AtelIer と合わせた試験を流します。
 
 ```bash
 cd <AtelIer の置き場>
-ATELIER_GARMENT_DIR=<ここ>/atelier_extension/fashion_designer/atelier_parts PYTHONPATH=.:<ここ>/tests/atelier_parts python3 -m unittest test_garment_finish
+ATELIER_GARMENT_DIR=<ここ>/atelier_extension/fashion_designer/atelier_parts PYTHONPATH=.:<ここ>/tests/atelier_parts python3 -m unittest test_garment_finish test_garment_lines
 ```

@@ -85,6 +85,52 @@ class DropInLoadTest(unittest.TestCase):
             self.assertIn("fashion-designer", [e.name for e in extensions.registered()])
 
 
+@unittest.skipUnless(HAS_QT, "PySide6 が無い環境では拡張の試験をしない")
+class FlatOnCanvasTest(unittest.TestCase):
+    def press(self, widget):
+        from PySide6.QtWidgets import QPushButton
+        next(b for b in widget.findChildren(QPushButton) if b.text() == "キャンバスに置く").click()
+
+    def test_the_menu_opens_it_and_the_drawing_goes_to_the_canvas(self):
+        """メニューから開いた窓の平面図が、置く口（place_svg）のある AtelIer へそのまま届いて閉じる。口の無い前の版では、押せない物を出さない"""
+        _app()
+        from fashion_designer.extension import EXTENSION
+        from fashion_designer.flat_dialog import FlatDialog
+
+        class Window(QMainWindow):
+            got = []
+
+            def place_svg(self, svg, name):
+                self.got.append((svg, name))
+                return True
+        win = Window()
+        EXTENSION.attach(win)
+        menu = next(a.menu() for a in win.menuBar().actions() if a.text() == "ファッションデザイン")
+        opened = []
+        real, FlatDialog.exec = FlatDialog.exec, lambda dlg: opened.append(dlg) or 0
+        try:
+            next(a for a in menu.actions() if a.text() == "平面図を作る…").trigger()
+        finally:
+            FlatDialog.exec = real
+        self.press(opened[0])
+        self.assertEqual([svg for svg, _ in win.got], [opened[0].current_svg()])
+        self.assertTrue(win.got[0][0].startswith("<svg"))
+        self.assertEqual(opened[0].result(), FlatDialog.Accepted)
+        old = QMainWindow()
+        with self.assertRaises(StopIteration):
+            self.press(FlatDialog(old))
+
+    def test_a_saved_spec_draws_its_own_garment(self):
+        """サイトで作った仕様（GarmentSpec の JSON）を開くと、その服の平面図になる"""
+        _app()
+        from fashion_designer import flat_core
+        from fashion_designer.flat_dialog import FlatDialog
+        text = (ROOT / "samples" / "canva-painter" / "spec.json").read_text(encoding="utf-8")
+        dlg = FlatDialog()
+        dlg.load(text)
+        self.assertEqual(dlg.current_svg(), flat_core.build_svg(flat_core.garments(text)[0], "front"))
+
+
 if __name__ == "__main__":
     unittest.main()
 

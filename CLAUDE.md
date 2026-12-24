@@ -15,7 +15,7 @@
 - src/output.ts / src/cli.ts: 書き出しと CLI
 - server.py: ローカル配信と /api/generate・/api/mesh（標準ライブラリのみ）
 - mesh_core.py: 輪郭押し出しメッシュの Python コア（test_mesh_core.py / test_server.py）
-- atelier_extension/: AtelIer 向け drop-in 拡張（test_extension.py）
+- atelier_extension/: AtelIer 向け drop-in 拡張（test_extension.py。平面図の Python 版 flat_core.py は src/render の写しで、片方を変えたらもう片方も変える（test/flat-core.test.ts が違いを止める））
 
 ## 作法
 - スキーマの互換性: 項目追加は SCHEMA_ID の版を変えない。項目の削除・意味変更をしたら SCHEMA_ID を `@2` に上げ、docs/integration.md を更新する（docs/integration.md の互換性ルールが正）
