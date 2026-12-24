@@ -18,6 +18,8 @@ from PySide6.QtCore import QPointF
 from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout,
                                QLabel, QMenu, QMessageBox, QPushButton, QSpinBox, QVBoxLayout)
 
+from .flat_dialog import FlatDialog
+
 MENU = "ファッションデザイン"
 
 SHAPE_LABELS = (("rect", "長方形"), ("circle", "円"), ("triangle", "三角形"), ("ell", "L字"))
@@ -189,6 +191,12 @@ class MeshDialog(QDialog):
 
 class FashionDesignerExtension:
     name = "fashion-designer"
+    figure_label = "FashionDesigner"
+
+    def figure_parts(self) -> dict:
+        """AtelIer が人物の線画で呼ぶ部品（atelier/figure.py）。目と口のなぞりのあとに、服の線を直す"""
+        from .atelier_parts import garment_lines
+        return {"trace_lines.closer": garment_lines.closer}
 
     def attach(self, window) -> None:
         menu = QMenu(MENU, window)
@@ -196,6 +204,10 @@ class FashionDesignerExtension:
         act.setToolTip("衣服の輪郭の形と厚みから立体メッシュを作り、OBJ / GLB で保存します")
         act.triggered.connect(lambda _=False: MeshDialog(window).exec())
         menu.addAction(act)
+        flat = QAction("平面図を作る…", window)
+        flat.setToolTip("服の形を選ぶか仕様（JSON）を開いて平面図を作り、キャンバスに置くか SVG で保存します")
+        flat.triggered.connect(lambda _=False: FlatDialog(window).exec())
+        menu.addAction(flat)
         window.menuBar().addMenu(menu)
         window.fashion_designer_menu = menu   # 窓に参照を持たせる（メニューが消えないように）
 
